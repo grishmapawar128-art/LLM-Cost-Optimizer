@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LLM Cost Optimizer</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="container">
+    <header>
+      <p class="eyebrow">PYTHON PROJECT</p>
+      <h1>LLM Cost Optimizer</h1>
+      <p class="subtitle">Estimate prompt costs and compare model pricing before you send a request.</p>
+    </header>
+
+    <section class="panel">
+      <h2>Estimate your request</h2>
+      <form method="post">
+        <label for="prompt">Your prompt</label>
+        <textarea id="prompt" name="prompt" rows="7" placeholder="Paste or type your prompt here..." required>{{ request.form.get('prompt', '') }}</textarea>
+        <label for="completion_tokens">Expected output tokens</label>
+        <input id="completion_tokens" name="completion_tokens" type="number" min="0"
+               value="{{ request.form.get('completion_tokens', '500') }}" required>
+        <button type="submit">Optimize cost</button>
+      </form>
+      {% if error %}<p class="error">{{ error }}</p>{% endif %}
+    </section>
+
+    {% if result %}
+    <section class="stats">
+      <div class="stat"><span>Estimated input tokens</span><strong>{{ result.input_tokens }}</strong></div>
+      <div class="stat"><span>Expected output tokens</span><strong>{{ result.completion_tokens }}</strong></div>
+      <div class="stat"><span>Cheapest configured option</span><strong>${{ "%.8f"|format(result.recommendation.cost) }}</strong></div>
+    </section>
+    <section class="panel">
+      <h2>Recommendation</h2>
+      <p><strong>{{ result.recommendation.model }}</strong> has the lowest estimated cost in your configured pricing table.</p>
+      <p class="note">Cost alone does not measure answer quality, latency, reliability, context-window limits, or task suitability. Test models on your own workload before routing production traffic.</p>
+    </section>
+    <section class="panel">
+      <h2>Cost comparison</h2>
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>Model</th><th>Input / 1M</th><th>Output / 1M</th><th>Estimated cost</th></tr></thead>
+        <tbody>
+        {% for row in result.comparison %}
+          <tr {% if loop.first %}class="best"{% endif %}>
+            <td>{{ row.model }}{% if loop.first %} ★{% endif %}</td>
+            <td>${{ row.input_rate }}</td><td>${{ row.output_rate }}</td>
+            <td>${{ "%.8f"|format(row.cost) }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </section>
+    {% endif %}
+
+    <section class="panel">
+      <h2>Configured pricing</h2>
+      <p class="note">These are editable example rates, not live provider prices. Update <code>pricing.py</code> with verified rates before relying on estimates.</p>
+      <ul>{% for name, rates in models.items() %}
+        <li><strong>{{ name }}</strong> — input ${{ rates.input }} / 1M, output ${{ rates.output }} / 1M tokens</li>
+      {% endfor %}</ul>
+    </section>
+    <footer>Built with Python + Flask · Token counts are approximate.</footer>
+  </main>
+</body>
+</html>
